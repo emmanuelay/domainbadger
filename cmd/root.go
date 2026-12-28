@@ -3,10 +3,12 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"strings"
+	"os"
+	"os/signal"
+	"syscall"
 
-	"github.com/emmanuelay/badger/internal/app"
-	"github.com/emmanuelay/badger/internal/config"
+	"github.com/emmanuelay/domainbadger/internal/app"
+	"github.com/emmanuelay/domainbadger/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -24,6 +26,7 @@ var (
 	customRange   string
 	delay         int64
 	tlds          string
+	maxLookups    int
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -37,9 +40,9 @@ Underscore (_) is treated as the wildcard character and is replaced with
 different combinations of the selected character set.
 
 Example:
-  domainbadger -custom aoe -tld se,net,nu h_ll_ w_rld d_min_ti_n
+  domainbadger --custom aoe --tld se,net,nu h_ll_ w_rld d_min_ti_n
 
-This will perform WHOIS lookups on domain combinations using the characters
+This will perform WHOIS or RDAP lookups on domain combinations using the characters
 'aoe' in the search terms 'h_ll_', 'w_rld', and 'd_min_ti_n' with the TLDs
 'se', 'net', and 'nu'.`,
 	Example: `  # Search with custom characters
@@ -63,6 +66,10 @@ This will perform WHOIS lookups on domain combinations using the characters
 		return cobra.MinimumNArgs(1)(cmd, args)
 	},
 	RunE: runDomainCheck,
+
+	// Errors are printed by main
+	SilenceErrors: true,
+	SilenceUsage:  true,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -78,12 +85,13 @@ func init() {
 	rootCmd.Flags().BoolVarP(&alpha, "alpha", "a", false, "Use alphabetic range (a-z)")
 	rootCmd.Flags().BoolVarP(&alphaNumeric, "alphanum", "n", false, "Use alphanumeric range (a-z, 0-9)")
 	rootCmd.Flags().BoolVarP(&numeric, "numeric", "N", false, "Use numeric range (0-9)")
-	rootCmd.Flags().BoolVarP(&allCharacters, "all", "A", false, "Use all possible characters (a-z, 0-9, -)")
+	rootCmd.Flags().BoolVarP(&allCharacters, "all", "A", false, "Use all possible characters (a-z, 0-9, -), used if no other range is selected")
 	rootCmd.Flags().StringVarP(&customRange, "custom", "c", "", "Use a custom character range (ex. abc123)")
 
 	// Lookup configuration flags
-	rootCmd.Flags().Int64VarP(&delay, "delay", "d", 500, "Delay between lookup attempts, in milliseconds")
+	rootCmd.Flags().Int64VarP(&delay, "delay", "d", 500, "Delay between lookups to the same server, in milliseconds")
 	rootCmd.Flags().StringVarP(&tlds, "tld", "t", "com", "TLDs to search. Use comma to add multiple (ex. com,org,net)")
+	rootCmd.Flags().IntVarP(&maxLookups, "max", "m", 100000, "Maximum number of combinations allowed in a search, 0 for no limit")
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
@@ -105,7 +113,8 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		Numeric:        numeric,
 		CustomRange:    customRange,
 		Delay:          delay,
-		TLD:            strings.Split(tlds, ","),
+		MaxLookups:     maxLookups,
+		TLD:            config.ParseTLDs(tlds),
 		SearchPatterns: args,
 	}
 
@@ -114,9 +123,10 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("configuration error: %w", err)
 	}
 
-	// Run the application
-	ctx := context.Background()
-	app.Run(ctx, cfg)
+	// Stop on Ctrl-C and print the results so far. A second Ctrl-C exits immediately.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop)
 
-	return nil
+	return app.Run(ctx, cfg)
 }

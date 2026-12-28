@@ -10,6 +10,12 @@ Domainbadger is a fast and simple CLI-tool used to find unregistered domains usi
 brew install emmanuelay/tap/domainbadger
 ```
 
+### Go
+
+```sh
+go install github.com/emmanuelay/domainbadger@latest
+```
+
 ## Demo
 
 [![asciicast](https://asciinema.org/a/525969.svg)](https://asciinema.org/a/525969)
@@ -19,7 +25,7 @@ brew install emmanuelay/tap/domainbadger
 domainbadger -c aoe -t se,net,nu h_ll_ w_rld d_min_ti_n
 ```
 
-This will perform a WHOIS lookup on domain name combinations using selected top-level domains (`se`, `net`, and `nu`) and combinations of the characters `aoe` in three separate search terms `h_ll_`, `w_rld`, and `d_min_ti_n`. Underscore `_` is treated as the wildcard character and is replaced with different combinations of `aoe`.
+This will perform a lookup on domain name combinations using selected top-level domains (`se`, `net`, and `nu`) and combinations of the characters `aoe` in three separate search terms `h_ll_`, `w_rld`, and `d_min_ti_n`. Underscore `_` is treated as the wildcard character and is replaced with different combinations of `aoe`.
 
 `h_ll_` contains two wildcard characters, which means domainbadger will combine `aoe` in all possible combinations using 2 character slots (3 characters in 2 slots can be combined in 3^2 = 9 possible combinations: `halla`, `hallo`, `halle`, etc.).
 
@@ -28,16 +34,21 @@ This will perform a WHOIS lookup on domain name combinations using selected top-
 domainbadger [flags] <searchterms>
 
 Flags:
-  -A, --all             Use all possible characters (a-z, 0-9, -) (default true)
+  -A, --all             Use all possible characters (a-z, 0-9, -), used if no other range is selected
   -a, --alpha           Use alphabetic range (a-z)
   -n, --alphanum        Use alphanumeric range (a-z, 0-9)
   -c, --custom string   Use a custom character range (ex. abc123)
-  -d, --delay int       Delay between lookup attempts, in milliseconds (default 500)
+  -d, --delay int       Delay between lookups to the same server, in milliseconds (default 500)
   -h, --help            Help for domainbadger
+  -m, --max int         Maximum number of combinations allowed in a search, 0 for no limit (default 100000)
   -N, --numeric         Use numeric range (0-9)
   -t, --tld string      TLDs to search. Use comma to add multiple (ex. com,org,net) (default "com")
   -v, --version         Show version information
 ```
+
+Lookups use WHOIS. RDAP is used for TLDs without a WHOIS server (ex. `io`, `dev` and `app`), or when the WHOIS server doesn't give a usable answer. Lookups that fail are marked with ❌, which means that it's unknown whether the domain is registered.
+
+Press Ctrl-C to stop a search and print the results so far.
 
 ### Examples
 ```sh
