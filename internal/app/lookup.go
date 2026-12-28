@@ -1,79 +1,13 @@
 package app
 
 import (
-	"context"
-	"errors"
-	"fmt"
-	"net"
-	"net/url"
 	"strings"
 
-	"github.com/emmanuelay/domainbadger/pkg/rdap"
-	port43 "github.com/emmanuelay/domainbadger/pkg/whois"
 	"github.com/emmanuelay/whois"
-	"github.com/zonedb/zonedb"
 )
 
-// lookupDomain looks up a domain and, if it's registered, checks whether it's
-// advertised for sale
-func lookupDomain(ctx context.Context, limit *limiter, domain string) DomainLookupResult {
-	result := lookupRegistration(ctx, limit, domain)
-	if result.Available || result.Error != nil {
-		return result
-	}
-
-	sale, err := whois.LookupForSale(ctx, domain)
-	if err != nil {
-		result.ForSale = "unknown"
-	} else if sale != nil {
-		result.ForSale = describeForSale(sale)
-	}
-	return result
-}
-
-// lookupRegistration looks up a domain using WHOIS. RDAP is used if the TLD has no
-// whois-server, or if the server doesn't give a usable answer.
-func lookupRegistration(ctx context.Context, limit *limiter, domain string) DomainLookupResult {
-	zone := zonedb.PublicZone(domain)
-	if zone == nil {
-		return DomainLookupResult{Domain: domain, Error: errors.New("unknown TLD")}
-	}
-
-	server, rdapURLs := zone.WhoisServer(), zone.RDAPURLs()
-	if server == "" && len(rdapURLs) == 0 {
-		return DomainLookupResult{Domain: domain, Error: fmt.Errorf("no known whois-server or RDAP service for '%v'", zone.Domain)}
-	}
-
-	var result DomainLookupResult
-	if server != "" {
-		var usable bool
-		result, usable = lookupWhois(ctx, limit, server, domain)
-		if usable || len(rdapURLs) == 0 || ctx.Err() != nil {
-			return result
-		}
-	}
-
-	rdapResult := lookupRDAP(ctx, limit, rdapURLs[0], domain)
-	if rdapResult.Error != nil && result.Error != nil {
-		rdapResult.Error = fmt.Errorf("RDAP failed (%w), WHOIS failed (%w)", rdapResult.Error, result.Error)
-	}
-	return rdapResult
-}
-
-// lookupWhois reports usable as false if the response doesn't tell whether the
-// domain is registered (ex. query limit exceeded)
-func lookupWhois(ctx context.Context, limit *limiter, server, domain string) (result DomainLookupResult, usable bool) {
-	if err := limit.wait(ctx, server); err != nil {
-		return DomainLookupResult{Domain: domain, Error: err}, false
-	}
-	response, err := port43.Lookup(ctx, net.JoinHostPort(server, "43"), domain)
-	if err != nil {
-		return DomainLookupResult{Domain: domain, Error: err}, false
-	}
-	result = parseWhois(domain, string(response))
-	return result, result.Error == nil
-}
-
+// parseWhois interprets a whois response. The error is set if the response
+// doesn't tell whether the domain is registered.
 func parseWhois(domain, response string) DomainLookupResult {
 	info := whois.NewLexer(response).ParseToWhoisInfo()
 
@@ -110,28 +44,13 @@ func registeredResult(domain string, info *whois.WhoisInfo) DomainLookupResult {
 	return result
 }
 
-func lookupRDAP(ctx context.Context, limit *limiter, baseURL, domain string) DomainLookupResult {
-	host := baseURL
-	if u, err := url.Parse(baseURL); err == nil {
-		host = u.Host
-	}
-	if err := limit.wait(ctx, host); err != nil {
-		return DomainLookupResult{Domain: domain, Error: err}
-	}
-
-	info, err := rdap.Lookup(ctx, baseURL, domain)
-	if errors.Is(err, whois.ErrNotFound) {
-		return DomainLookupResult{Domain: domain, Available: true}
-	}
-	if err != nil {
-		return DomainLookupResult{Domain: domain, Error: err}
-	}
-	return registeredResult(domain, info)
-}
-
 // describeForSale summarises a for-sale marker (RFC 10023). The content is
 // written by the domain holder, and has been sanitized by the whois package.
+// It returns an empty string if there is no marker.
 func describeForSale(sale *whois.ForSale) string {
+	if sale == nil {
+		return ""
+	}
 	parts := []string{}
 	for _, price := range sale.Prices {
 		parts = append(parts, price.Currency+" "+price.Amount)

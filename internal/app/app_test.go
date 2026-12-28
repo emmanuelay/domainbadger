@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/emmanuelay/domainbadger/internal/config"
 )
@@ -26,7 +25,7 @@ func TestProcessCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// The first lookup completes, the others block until cancelled
+	// One lookup completes, the others block until cancelled
 	domains := append([]string{"done.com"}, strings.Fields(strings.Repeat("blocked.com ", 100))...)
 	lookup := func(ctx context.Context, domain string) DomainLookupResult {
 		if domain == "done.com" {
@@ -65,29 +64,26 @@ func TestRunRejects(t *testing.T) {
 	}
 }
 
-func TestLimiter(t *testing.T) {
-	const delay = 40 * time.Millisecond
-	limit := newLimiter(delay)
-	ctx := context.Background()
+func TestProcessSlowServer(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
-	start := time.Now()
-	for range 3 {
-		if err := limit.wait(ctx, "a"); err != nil {
-			t.Fatal(err)
+	// More blocked .com lookups than workers shouldn't stop the .se lookup
+	domains := append(strings.Fields(strings.Repeat("blocked.com ", 100)), "done.se")
+	lookup := func(ctx context.Context, domain string) DomainLookupResult {
+		if domain == "blocked.com" {
+			<-ctx.Done()
+			return DomainLookupResult{Domain: domain, Error: ctx.Err()}
 		}
-	}
-	if elapsed := time.Since(start); elapsed < 2*delay {
-		t.Errorf("Expected requests to be spaced out, took %v", elapsed)
+		return DomainLookupResult{Domain: domain}
 	}
 
-	limit = newLimiter(time.Hour)
-	limit.wait(ctx, "a")
-	if err := limit.wait(ctx, "b"); err != nil {
-		t.Error("Hosts should be limited separately, got", err)
-	}
-	cancelled, cancel := context.WithCancel(ctx)
-	cancel()
-	if err := limit.wait(cancelled, "a"); err == nil {
-		t.Error("Expected an error when cancelled")
+	count := 0
+	process(ctx, domains, lookup, func(DomainLookupResult) {
+		count++
+		cancel()
+	})
+	if count != 1 {
+		t.Errorf("Expected 1 result, got %d", count)
 	}
 }

@@ -39,6 +39,7 @@ Flags:
   -n, --alphanum        Use alphanumeric range (a-z, 0-9)
   -c, --custom string   Use a custom character range (ex. abc123)
   -d, --delay int       Delay between lookups to the same server, in milliseconds (default 500)
+      --details         Get expiry date and registrant for all registered domains (slower)
   -h, --help            Help for domainbadger
   -m, --max int         Maximum number of combinations allowed in a search, 0 for no limit (default 100000)
   -N, --numeric         Use numeric range (0-9)
@@ -46,7 +47,9 @@ Flags:
   -v, --version         Show version information
 ```
 
-Lookups use WHOIS. RDAP is used for TLDs without a WHOIS server (ex. `io`, `dev` and `app`), or when the WHOIS server doesn't give a usable answer. Lookups that fail are marked with ❌, which means that it's unknown whether the domain is registered. If a registry throttles you (ex. `nl`, which allows fewer requests than the default), use a higher `--delay`.
+Domains with name servers in DNS are registered, so the registry is only asked about the others. This makes searches much faster, but leaves out the expiry date and registrant. Use `--details` to ask the registry about every domain.
+
+Registries are asked using WHOIS. RDAP is used for TLDs without a WHOIS server (ex. `io`, `dev` and `app`), or when the WHOIS server doesn't give a usable answer. If a server throttles you, domainbadger pauses, slows down and tries again. Lookups that still fail are marked with ❌, which means that it's unknown whether the domain is registered.
 
 Registered domains are also checked for a `_for-sale` marker in DNS ([RFC 10023](https://www.rfc-editor.org/info/rfc10023)). If there is one, the `for sale` column shows the asking price and contact link, or `yes` if the holder hasn't published any details. This is written by the domain holder, so be careful with links and treat prices as indicative.
 
