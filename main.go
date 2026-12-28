@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/emmanuelay/badger/cmd"
+	"github.com/emmanuelay/domainbadger/cmd"
 )
 
 // These will be set at build time
@@ -16,7 +16,7 @@ var (
 
 func main() {
 	if err := cmd.Execute(version, commit, date); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }

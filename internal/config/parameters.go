@@ -16,68 +16,57 @@ type Configuration struct {
 	AlphaNumeric   bool
 	Numeric        bool
 	CustomRange    string
-	Delay          int64
+	Delay          int64 // Milliseconds between requests to the same server
+	MaxLookups     int   // Zero means no limit
 	TLD            []string
 	SearchPatterns []string
 }
 
-func isValidDomain(domain string) bool {
-	// This only validates the domain name, not the tld
-	// Checks for alphanumeric characters including dash (-)
-	// no spaces, min length of 1 and a max length of 63
+var (
+	// Letters, digits, hyphens and wildcards. Max 63 characters, no outer hyphens.
+	patternRegex = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$`)
+	rangeRegex   = regexp.MustCompile(`^[a-z0-9-]+$`)
+)
 
-	// RegEx explanation:
-	// - 1st char only alphanumeric
-	// - Subsequent chars (min 0, max 61) alphanumeric and dash
-	// - Last char only alphanumeric
-	r := regexp.MustCompile("(^[a-z0-9])([a-z0-9-]{0,61})(?:[a-z0-9])$")
-	return r.MatchString(domain)
-}
-
-func isValidTLD(tld string) bool {
-	r := regexp.MustCompile("(^[a-z]{2,16})$")
-	return r.MatchString(tld)
+func isValidPattern(pattern string) bool {
+	return patternRegex.MatchString(pattern)
 }
 
 func isValidRange(customRange string) bool {
-	r := regexp.MustCompile("([a-z0-9-]{1,60})$")
-	return r.MatchString(customRange)
+	return rangeRegex.MatchString(customRange)
 }
 
-func countWildcards(search string) int {
-	wildcardFind := regexp.MustCompile("\\_")
-	matches := wildcardFind.FindAllStringIndex(search, -1)
-	return len(matches)
+// ParseTLDs splits a comma separated list of TLDs
+func ParseTLDs(list string) []string {
+	tlds := strings.Split(list, ",")
+	for i, tld := range tlds {
+		tlds[i] = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(tld), "."))
+	}
+	return tlds
 }
 
 // ValidateConfiguration validates the provided configuration
 func ValidateConfiguration(config Configuration) error {
-
-	// If custom range is specified, it takes priority
-	if len(config.CustomRange) > 0 {
-		// Check custom range for invalid characters
-		if !isValidRange(config.CustomRange) {
-			return fmt.Errorf("invalid custom characters specified: '%v'", config.CustomRange)
-		}
+	if len(config.CustomRange) > 0 && !isValidRange(config.CustomRange) {
+		return fmt.Errorf("invalid custom characters specified: '%v'", config.CustomRange)
 	}
 
-	// Priority order: custom > numeric > alphanum > alpha > all
-	// If user explicitly sets a specific flag, they don't want "all"
+	if config.Delay < 0 {
+		return errors.New("delay can't be negative")
+	}
 
-	// Make sure TLDs have a corresponding whois-server
+	if config.MaxLookups < 0 {
+		return errors.New("max can't be negative")
+	}
+
 	for _, tld := range config.TLD {
-
-		if !isValidTLD(tld) {
-			return fmt.Errorf("invalid format TLD: '%v'", tld)
-		}
-
-		zone := zonedb.PublicZone(tld)
-		if zone == nil {
+		if !zonedb.IsZone(tld) {
 			return fmt.Errorf("invalid TLD specified: '%v'", tld)
 		}
 
-		if zone.WhoisServer() == "" {
-			return fmt.Errorf("unsupported TLD, no known whois-server: '%v'", tld)
+		zone := zonedb.PublicZone(tld)
+		if zone.WhoisServer() == "" && len(zone.RDAPURLs()) == 0 {
+			return fmt.Errorf("unsupported TLD, no known whois-server or RDAP service: '%v'", tld)
 		}
 	}
 
@@ -85,12 +74,9 @@ func ValidateConfiguration(config Configuration) error {
 		return errors.New("no search patterns provided")
 	}
 
-	// Check searchpatterns for wildcard character (underscore)
-	// and invalid characters
 	for _, search := range config.SearchPatterns {
-		clean := strings.ReplaceAll(search, "_", "")
-		if len(clean) > 1 && !isValidDomain(clean) {
-			return fmt.Errorf("invalid search pattern, invalid domain: '%v", search)
+		if !isValidPattern(search) {
+			return fmt.Errorf("invalid search pattern: '%v'", search)
 		}
 	}
 
