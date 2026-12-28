@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/emmanuelay/domainbadger/internal/proxy"
 	"github.com/emmanuelay/domainbadger/internal/registry"
 	"github.com/zonedb/zonedb"
 )
@@ -17,10 +18,11 @@ type Configuration struct {
 	AlphaNumeric   bool
 	Numeric        bool
 	CustomRange    string
-	Delay          int64 // Milliseconds between requests to the same server
-	Details        bool  // Get dates and registrant for all registered domains
-	ForSale        bool  // Only show domains that are available or for sale
-	MaxLookups     int   // Zero means no limit
+	Delay          int64  // Milliseconds between requests to the same server
+	Details        bool   // Get dates and registrant for all registered domains
+	ForSale        bool   // Only show domains that are available or for sale
+	MaxLookups     int    // Zero means no limit
+	Proxy          string // URL of a proxy for all lookups, empty for none
 	TLD            []string
 	SearchPatterns []string
 }
@@ -60,6 +62,15 @@ func ValidateConfiguration(config Configuration) error {
 
 	if config.MaxLookups < 0 {
 		return errors.New("max can't be negative")
+	}
+
+	if config.Proxy != "" {
+		if _, err := proxy.New(config.Proxy); err != nil {
+			return err
+		}
+		if config.ForSale {
+			return errors.New("--for-sale can't be used with --proxy, since the for-sale check uses DNS, which bypasses the proxy")
+		}
 	}
 
 	for _, tld := range config.TLD {

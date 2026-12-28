@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/emmanuelay/domainbadger/internal/proxy"
 	"github.com/emmanuelay/domainbadger/internal/registry"
 	"github.com/emmanuelay/domainbadger/pkg/rdap"
 	port43 "github.com/emmanuelay/domainbadger/pkg/whois"
@@ -28,6 +29,7 @@ type client struct {
 	limit    *limiter
 	dnsLimit *limiter
 	details  bool // always ask the registry, to get dates and registrant
+	noDNS    bool // never use DNS, which would bypass the proxy
 
 	queryWhois   func(ctx context.Context, address, domain string) ([]byte, error)
 	queryRDAP    func(ctx context.Context, baseURL, domain string) (*whois.WhoisInfo, error)
@@ -53,11 +55,24 @@ func newClient(delay time.Duration, details bool) *client {
 	}
 }
 
+// useProxy sends all lookups through a proxy. DNS is no longer used, since those
+// queries would reveal the domains to others than the proxy.
+func (c *client) useProxy(p *proxy.Proxy) {
+	c.noDNS = true
+	c.queryWhois = func(ctx context.Context, address, domain string) ([]byte, error) {
+		return port43.LookupVia(ctx, p.DialContext, address, domain)
+	}
+	httpClient := p.HTTPClient(rdap.Timeout)
+	c.queryRDAP = func(ctx context.Context, baseURL, domain string) (*whois.WhoisInfo, error) {
+		return rdap.LookupVia(ctx, httpClient, baseURL, domain)
+	}
+}
+
 // lookup finds out if a domain is registered and, if it is, whether it's
 // advertised for sale
 func (c *client) lookup(ctx context.Context, domain string) DomainLookupResult {
 	result := DomainLookupResult{Domain: domain}
-	if c.details || !c.hasNameServers(ctx, domain) {
+	if c.details || c.noDNS || !c.hasNameServers(ctx, domain) {
 		result = c.lookupRegistration(ctx, domain)
 	}
 	if result.Available || result.Error != nil {
@@ -65,6 +80,9 @@ func (c *client) lookup(ctx context.Context, domain string) DomainLookupResult {
 	}
 
 	result.ForSale = forSaleUnknown
+	if c.noDNS {
+		return result
+	}
 	if _, err := c.dnsLimit.wait(ctx, dnsHost); err != nil {
 		return result
 	}

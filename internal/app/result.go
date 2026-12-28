@@ -1,6 +1,6 @@
 package app
 
-// forSaleUnknown is used when the for-sale check failed
+// forSaleUnknown is used when the for-sale check failed or was skipped
 const forSaleUnknown = "unknown"
 
 // DomainLookupResult encapsulates a single domain lookup

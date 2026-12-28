@@ -130,3 +130,18 @@ func TestValidateConfigurationTLD(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateConfigurationProxy(t *testing.T) {
+	validate := func(proxy string, forSale bool) error {
+		return ValidateConfiguration(Configuration{Proxy: proxy, ForSale: forSale, TLD: []string{"com"}, SearchPatterns: []string{"h_llo"}})
+	}
+	if err := validate("socks5://127.0.0.1:1080", false); err != nil {
+		t.Error(err)
+	}
+	if validate("127.0.0.1:1080", false) == nil {
+		t.Error("Expected an error for a proxy without a scheme")
+	}
+	if validate("socks5://127.0.0.1:1080", true) == nil {
+		t.Error("Expected an error for --for-sale with a proxy")
+	}
+}

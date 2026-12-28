@@ -16,11 +16,19 @@ import (
 
 const maxResponseSize = 1 << 20
 
-var client = &http.Client{Timeout: 10 * time.Second}
+// Timeout is the time limit of a lookup
+const Timeout = 10 * time.Second
+
+var defaultClient = &http.Client{Timeout: Timeout}
 
 // Lookup queries an RDAP service for a domain. It returns whois.ErrNotFound if
 // the domain is not registered.
 func Lookup(ctx context.Context, baseURL, domain string) (*whois.WhoisInfo, error) {
+	return LookupVia(ctx, defaultClient, baseURL, domain)
+}
+
+// LookupVia is like Lookup, but sends the request with the given client
+func LookupVia(ctx context.Context, client *http.Client, baseURL, domain string) (*whois.WhoisInfo, error) {
 	endpoint := strings.TrimSuffix(baseURL, "/") + "/domain/" + url.PathEscape(domain)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
