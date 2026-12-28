@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/emmanuelay/domainbadger/internal/config"
+	"github.com/emmanuelay/domainbadger/internal/proxy"
 	"github.com/emmanuelay/domainbadger/pkg/combinations"
 	"github.com/olekukonko/tablewriter"
 	"github.com/schollz/progressbar/v3"
@@ -35,6 +36,13 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 	fmt.Printf("Generated %d unique combinations\n", len(domains))
 
 	client := newClient(time.Duration(cfg.Delay)*time.Millisecond, cfg.Details)
+	if cfg.Proxy != "" {
+		p, err := proxy.New(cfg.Proxy)
+		if err != nil {
+			return err
+		}
+		client.useProxy(p)
+	}
 
 	bar := progressbar.Default(int64(len(domains)), "Querying")
 	rows := [][]string{}

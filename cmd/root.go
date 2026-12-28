@@ -29,6 +29,7 @@ var (
 	maxLookups    int
 	details       bool
 	forSale       bool
+	proxyURL      string
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -61,7 +62,10 @@ This will perform WHOIS or RDAP lookups on domain combinations using the charact
   domainbadger -N -t com ap_ _pp
 
   # Only show domains that are available or for sale
-  domainbadger --for-sale -a -t com,nl ex_mple`,
+  domainbadger --for-sale -a -t com,nl ex_mple
+
+  # Send all lookups through a proxy
+  domainbadger --proxy socks5://127.0.0.1:1080 -a -t com ex_mple`,
 	Args: func(cmd *cobra.Command, args []string) error {
 		// Allow no args if only showing version
 		versionFlag, _ := cmd.Flags().GetBool("version")
@@ -102,6 +106,8 @@ func init() {
 
 	rootCmd.Flags().BoolVar(&forSale, "for-sale", false, "Only show domains that are available or for sale")
 
+	rootCmd.Flags().StringVar(&proxyURL, "proxy", "", "Send lookups through a proxy (ex. socks5://127.0.0.1:1080), slower since DNS is not used")
+
 	// Version flag
 	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
 }
@@ -125,6 +131,7 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		MaxLookups:     maxLookups,
 		Details:        details,
 		ForSale:        forSale,
+		Proxy:          proxyURL,
 		TLD:            config.ParseTLDs(tlds),
 		SearchPatterns: args,
 	}

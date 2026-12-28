@@ -15,10 +15,19 @@ const (
 	queryTimeout = 5 * time.Second
 )
 
+// DialFunc connects to an address, as net.Dialer.DialContext does
+type DialFunc func(ctx context.Context, network, address string) (net.Conn, error)
+
 // Lookup queries a whois-server (host:port) for a domain
 func Lookup(ctx context.Context, address, domain string) ([]byte, error) {
-	dialer := net.Dialer{Timeout: dialTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp4", address)
+	return LookupVia(ctx, new(net.Dialer).DialContext, address, domain)
+}
+
+// LookupVia is like Lookup, but connects with the given function
+func LookupVia(ctx context.Context, dial DialFunc, address, domain string) ([]byte, error) {
+	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	conn, err := dial(dialCtx, "tcp4", address)
 	if err != nil {
 		return nil, fmt.Errorf("failed connecting to whois server: %w", err)
 	}

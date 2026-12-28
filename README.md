@@ -44,6 +44,7 @@ Flags:
   -h, --help            Help for domainbadger
   -m, --max int         Maximum number of combinations allowed in a search, 0 for no limit (default 100000)
   -N, --numeric         Use numeric range (0-9)
+      --proxy string    Send lookups through a proxy (ex. socks5://127.0.0.1:1080), slower since DNS is not used
   -t, --tld string      TLDs to search. Use comma to add multiple (ex. com,org,net) (default "com")
   -v, --version         Show version information
 ```
@@ -55,6 +56,10 @@ Registries are asked using WHOIS. RDAP is used for TLDs without a WHOIS server (
 Registered domains are also checked for a `_for-sale` marker in DNS ([RFC 10023](https://www.rfc-editor.org/info/rfc10023)). If there is one, the `for sale` column shows the asking price and contact link, or `yes` if the holder hasn't published any details. This is written by the domain holder, so be careful with links and treat prices as indicative.
 
 Use `--for-sale` to only show domains that are available or for sale. Failed lookups are still shown, since those domains may be available.
+
+Use `--proxy` to send all lookups through a proxy. It takes `socks5://`, `http://` and `https://` URLs, with an optional `user:password@` before the host. If the proxy fails, so do the lookups; they never connect directly instead. WHOIS uses port 43, which many HTTP proxies refuse, so SOCKS is the safer choice.
+
+DNS queries can't go through the proxy, so none are made. The registry is asked about every domain, as with `--details`, the `for sale` column shows `unknown` for registered domains, and `--for-sale` can't be used.
 
 Press Ctrl-C to stop a search and print the results so far.
 
@@ -74,6 +79,9 @@ domainbadger -N -t com ap_ _pp
 
 # Only show domains that are available or for sale
 domainbadger --for-sale -a -t com,nl ex_mple
+
+# Send all lookups through a proxy
+domainbadger --proxy socks5://127.0.0.1:1080 -a -t com ex_mple
 
 # Show version
 domainbadger -v
