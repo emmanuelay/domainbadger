@@ -72,3 +72,12 @@ domainbadger -N -t com ap_ _pp
 # Show version
 domainbadger -v
 ```
+
+## Development
+
+```sh
+go test ./...                          # offline
+scripts/live-test.sh                   # against real registries
+scripts/live-test.sh ../whois          # with a local checkout of emmanuelay/whois
+scripts/live-test.sh whois@v0.2.0      # with a released version of it
+```
