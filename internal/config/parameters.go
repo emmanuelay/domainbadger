@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/emmanuelay/domainbadger/internal/registry"
 	"github.com/zonedb/zonedb"
 )
 
@@ -66,8 +67,7 @@ func ValidateConfiguration(config Configuration) error {
 			return fmt.Errorf("invalid TLD specified: '%v'", tld)
 		}
 
-		zone := zonedb.PublicZone(tld)
-		if zone.WhoisServer() == "" && len(zone.RDAPURLs()) == 0 {
+		if server, rdapURL := registry.Services(tld); server == "" && rdapURL == "" {
 			return fmt.Errorf("unsupported TLD, no known whois-server or RDAP service: '%v'", tld)
 		}
 	}
