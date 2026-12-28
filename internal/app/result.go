@@ -8,4 +8,5 @@ type DomainLookupResult struct {
 	ExpirationDate string
 	UpdatedDate    string
 	Registrant     string
+	ForSale        string // Empty if not advertised for sale
 }

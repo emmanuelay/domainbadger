@@ -46,7 +46,9 @@ Flags:
   -v, --version         Show version information
 ```
 
-Lookups use WHOIS. RDAP is used for TLDs without a WHOIS server (ex. `io`, `dev` and `app`), or when the WHOIS server doesn't give a usable answer. Lookups that fail are marked with ❌, which means that it's unknown whether the domain is registered.
+Lookups use WHOIS. RDAP is used for TLDs without a WHOIS server (ex. `io`, `dev` and `app`), or when the WHOIS server doesn't give a usable answer. Lookups that fail are marked with ❌, which means that it's unknown whether the domain is registered. If a registry throttles you (ex. `nl`, which allows fewer requests than the default), use a higher `--delay`.
+
+Registered domains are also checked for a `_for-sale` marker in DNS ([RFC 10023](https://www.rfc-editor.org/info/rfc10023)). If there is one, the `for sale` column shows the asking price and contact link, or `yes` if the holder hasn't published any details. This is written by the domain holder, so be careful with links and treat prices as indicative.
 
 Press Ctrl-C to stop a search and print the results so far.
 

@@ -47,7 +47,7 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 
 	if len(rows) > 0 {
 		table := tablewriter.NewWriter(os.Stdout)
-		table.Header([]string{"domain", "available", "error", "expires at", "last renewed", "registrant"})
+		table.Header([]string{"domain", "available", "error", "expires at", "last renewed", "registrant", "for sale"})
 		if err := table.Bulk(rows); err != nil {
 			return fmt.Errorf("failed creating table: %w", err)
 		}
@@ -108,10 +108,10 @@ func process(ctx context.Context, domains []string, lookup func(context.Context,
 func tableRow(result DomainLookupResult) []string {
 	switch {
 	case result.Available:
-		return []string{result.Domain, "✅", "", "-", "-", "-"}
+		return []string{result.Domain, "✅", "", "-", "-", "-", "-"}
 	case result.Error != nil:
-		return []string{result.Domain, "❌", result.Error.Error(), result.ExpirationDate, result.UpdatedDate, result.Registrant}
+		return []string{result.Domain, "❌", result.Error.Error(), "", "", "", ""}
 	default:
-		return []string{result.Domain, "🛑", "", result.ExpirationDate, result.UpdatedDate, result.Registrant}
+		return []string{result.Domain, "🛑", "", result.ExpirationDate, result.UpdatedDate, result.Registrant, result.ForSale}
 	}
 }
