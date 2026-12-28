@@ -3,7 +3,7 @@ module github.com/emmanuelay/domainbadger
 go 1.26.0
 
 require (
-	github.com/emmanuelay/whois v0.3.0
+	github.com/emmanuelay/whois v0.3.1
 	github.com/olekukonko/tablewriter v1.1.0
 	github.com/schollz/progressbar/v3 v3.18.0
 	github.com/spf13/cobra v1.10.1
