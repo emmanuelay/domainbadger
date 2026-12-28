@@ -198,6 +198,21 @@ func (c *client) isRefused(server string) bool {
 	return c.refused[server]
 }
 
+// serviceOverrides replaces services that are wrong in zonedb v1.0.5802. The
+// ones listed there say "not found" for registered names, so those would be
+// shown as available. An empty rdapURL keeps the one from zonedb. An entry also
+// applies to the zones below it.
+var serviceOverrides = map[string]struct{ server, rdapURL string }{
+	// The replies of zonedb's whois-server can't be parsed, and its RDAP server
+	// says "not found"
+	"ac.uk":   {"whois.nic.ac.uk", "https://rdap.centralnic.com/ac.uk/"},
+	"co.no":   {"whois.centralnic.com", ""},
+	"in.net":  {"whois.nic.in.net", "https://rdap.radix.host/rdap/"},
+	"mex.com": {"whois.centralnic.com", ""},
+	"tv":      {"whois.nic.tv", ""},
+	"tw":      {"whois.twnic.net.tw", ""}, // zonedb's belongs to APNIC
+}
+
 // registryServices returns the whois-server and RDAP base URL for a domain.
 // Either is empty if unknown.
 func registryServices(domain string) (server, rdapURL string) {
@@ -211,7 +226,17 @@ func registryServices(domain string) (server, rdapURL string) {
 	if urls := zone.RDAPURLs(); len(urls) > 0 {
 		rdapURL = urls[0]
 	}
-	return zone.WhoisServer(), rdapURL
+	server = zone.WhoisServer()
+	for suffix := zone.Domain; suffix != ""; _, suffix, _ = strings.Cut(suffix, ".") {
+		if override, ok := serviceOverrides[suffix]; ok {
+			server = override.server
+			if override.rdapURL != "" {
+				rdapURL = override.rdapURL
+			}
+			break
+		}
+	}
+	return server, rdapURL
 }
 
 // registryHost identifies the server that is asked first about a domain
