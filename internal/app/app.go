@@ -38,8 +38,17 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 
 	bar := progressbar.Default(int64(len(domains)), "Querying")
 	rows := [][]string{}
+	completed, hidden, unchecked := 0, 0, 0
 	process(ctx, domains, client.lookup, func(result DomainLookupResult) {
 		_ = bar.Add(1)
+		completed++
+		if cfg.ForSale && !obtainable(result) {
+			hidden++
+			if result.ForSale == forSaleUnknown {
+				unchecked++
+			}
+			return
+		}
 		rows = append(rows, tableRow(result))
 	})
 	_ = bar.Exit()
@@ -55,8 +64,16 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 		}
 	}
 
-	if len(rows) < len(domains) {
-		return fmt.Errorf("interrupted, completed %d of %d lookups", len(rows), len(domains))
+	if hidden > 0 {
+		fmt.Printf("Registered domains not shown: %d", hidden)
+		if unchecked > 0 {
+			fmt.Printf(" (for-sale check failed for %d)", unchecked)
+		}
+		fmt.Println()
+	}
+
+	if completed < len(domains) {
+		return fmt.Errorf("interrupted, completed %d of %d lookups", completed, len(domains))
 	}
 	return nil
 }
@@ -107,6 +124,13 @@ func process(ctx context.Context, domains []string, lookup func(context.Context,
 	for result := range results {
 		onResult(result)
 	}
+}
+
+// obtainable reports whether a domain is available or for sale. Failed lookups
+// are included, since the domain may be available.
+func obtainable(result DomainLookupResult) bool {
+	return result.Available || result.Error != nil ||
+		(result.ForSale != "" && result.ForSale != forSaleUnknown)
 }
 
 func tableRow(result DomainLookupResult) []string {

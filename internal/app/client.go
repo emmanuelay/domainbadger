@@ -64,7 +64,7 @@ func (c *client) lookup(ctx context.Context, domain string) DomainLookupResult {
 		return result
 	}
 
-	result.ForSale = "unknown"
+	result.ForSale = forSaleUnknown
 	if _, err := c.dnsLimit.wait(ctx, dnsHost); err != nil {
 		return result
 	}
