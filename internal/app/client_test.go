@@ -125,3 +125,19 @@ func TestRegistryServices(t *testing.T) {
 		t.Error("Names below za.com have their own registry")
 	}
 }
+
+func TestServiceOverrides(t *testing.T) {
+	tests := []struct{ domain, server, rdapURL string }{
+		{"example.tv", "whois.nic.tv", "https://rdap.nic.tv/"},
+		{"example.com.tw", "whois.twnic.net.tw", "https://ccrdap.twnic.tw/tw/"},
+		{"example.ac.uk", "whois.nic.ac.uk", "https://rdap.centralnic.com/ac.uk/"},
+		// The name itself is registered under .com
+		{"mex.com", "whois.verisign-grs.com", "https://rdap.verisign.com/com/v1/"},
+	}
+	for _, tt := range tests {
+		server, rdapURL := registryServices(tt.domain)
+		if server != tt.server || rdapURL != tt.rdapURL {
+			t.Errorf("%v: expected %v and %v, got %v and %v", tt.domain, tt.server, tt.rdapURL, server, rdapURL)
+		}
+	}
+}
