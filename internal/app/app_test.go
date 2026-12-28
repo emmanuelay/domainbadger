@@ -87,3 +87,24 @@ func TestProcessSlowServer(t *testing.T) {
 		t.Errorf("Expected 1 result, got %d", count)
 	}
 }
+
+func TestObtainable(t *testing.T) {
+	tests := []struct {
+		name   string
+		result DomainLookupResult
+		want   bool
+	}{
+		{"available", DomainLookupResult{Available: true}, true},
+		{"for sale", DomainLookupResult{ForSale: "EUR 999"}, true},
+		{"failed lookup", DomainLookupResult{Error: context.DeadlineExceeded}, true},
+		{"registered", DomainLookupResult{}, false},
+		{"failed for-sale check", DomainLookupResult{ForSale: forSaleUnknown}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := obtainable(tt.result); got != tt.want {
+				t.Errorf("Expected %v, got %v", tt.want, got)
+			}
+		})
+	}
+}

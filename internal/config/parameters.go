@@ -18,6 +18,7 @@ type Configuration struct {
 	CustomRange    string
 	Delay          int64 // Milliseconds between requests to the same server
 	Details        bool  // Get dates and registrant for all registered domains
+	ForSale        bool  // Only show domains that are available or for sale
 	MaxLookups     int   // Zero means no limit
 	TLD            []string
 	SearchPatterns []string

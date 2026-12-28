@@ -28,6 +28,7 @@ var (
 	tlds          string
 	maxLookups    int
 	details       bool
+	forSale       bool
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -57,7 +58,10 @@ This will perform WHOIS or RDAP lookups on domain combinations using the charact
   domainbadger -n -t net t_st
 
   # Search with numeric characters
-  domainbadger -N -t com ap_ _pp`,
+  domainbadger -N -t com ap_ _pp
+
+  # Only show domains that are available or for sale
+  domainbadger --for-sale -a -t com,nl ex_mple`,
 	Args: func(cmd *cobra.Command, args []string) error {
 		// Allow no args if only showing version
 		versionFlag, _ := cmd.Flags().GetBool("version")
@@ -96,6 +100,8 @@ func init() {
 
 	rootCmd.Flags().BoolVar(&details, "details", false, "Get expiry date and registrant for all registered domains (slower)")
 
+	rootCmd.Flags().BoolVar(&forSale, "for-sale", false, "Only show domains that are available or for sale")
+
 	// Version flag
 	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
 }
@@ -118,6 +124,7 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		Delay:          delay,
 		MaxLookups:     maxLookups,
 		Details:        details,
+		ForSale:        forSale,
 		TLD:            config.ParseTLDs(tlds),
 		SearchPatterns: args,
 	}

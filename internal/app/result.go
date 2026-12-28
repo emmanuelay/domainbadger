@@ -1,5 +1,8 @@
 package app
 
+// forSaleUnknown is used when the for-sale check failed
+const forSaleUnknown = "unknown"
+
 // DomainLookupResult encapsulates a single domain lookup
 type DomainLookupResult struct {
 	Domain         string
