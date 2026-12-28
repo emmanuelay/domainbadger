@@ -1,6 +1,6 @@
 # Domainbadger
 
-Domainbadger is a fast and simple CLI-tool used to find unregistered domains using wildcards & characterset combinations.
+Domainbadger is a fast and simple CLI-tool used to find unregistered domains using wildcards & characterset combinations. Lookups can be sent through [proxies](#proxies): a single one, a list from a file, or a downloaded list of public ones.
 
 ## Installation
 
@@ -34,19 +34,21 @@ This will perform a lookup on domain name combinations using selected top-level 
 domainbadger [flags] <searchterms>
 
 Flags:
-  -A, --all             Use all possible characters (a-z, 0-9, -), used if no other range is selected
-  -a, --alpha           Use alphabetic range (a-z)
-  -n, --alphanum        Use alphanumeric range (a-z, 0-9)
-  -c, --custom string   Use a custom character range (ex. abc123)
-  -d, --delay int       Delay between lookups to the same server, in milliseconds (default 500)
-      --details         Get expiry date and registrant for all registered domains (slower)
-      --for-sale        Only show domains that are available or for sale
-  -h, --help            Help for domainbadger
-  -m, --max int         Maximum number of combinations allowed in a search, 0 for no limit (default 100000)
-  -N, --numeric         Use numeric range (0-9)
-      --proxy string    Send lookups through a proxy (ex. socks5://127.0.0.1:1080), slower since DNS is not used
-  -t, --tld string      TLDs to search. Use comma to add multiple (ex. com,org,net) (default "com")
-  -v, --version         Show version information
+  -A, --all                 Use all possible characters (a-z, 0-9, -), used if no other range is selected
+  -a, --alpha               Use alphabetic range (a-z)
+  -n, --alphanum            Use alphanumeric range (a-z, 0-9)
+  -c, --custom string       Use a custom character range (ex. abc123)
+  -d, --delay int           Delay between lookups to the same server, in milliseconds (default 500)
+      --details             Get expiry date and registrant for all registered domains (slower)
+      --for-sale            Only show domains that are available or for sale
+  -h, --help                Help for domainbadger
+  -m, --max int             Maximum number of combinations allowed in a search, 0 for no limit (default 100000)
+  -N, --numeric             Use numeric range (0-9)
+      --proxy string        Send lookups through a proxy (ex. socks5://127.0.0.1:1080), slower since DNS is not used
+      --proxy-download      Download a list of public proxies, and send each lookup through a random one (slower)
+      --proxy-file string   Send each lookup through a random proxy from a file, one per line
+  -t, --tld string          TLDs to search. Use comma to add multiple (ex. com,org,net) (default "com")
+  -v, --version             Show version information
 ```
 
 Domains with name servers in DNS are registered, so the registry is only asked about the others. This makes searches much faster, but leaves out the expiry date and registrant. Use `--details` to ask the registry about every domain.
@@ -57,11 +59,20 @@ Registered domains are also checked for a `_for-sale` marker in DNS ([RFC 10023]
 
 Use `--for-sale` to only show domains that are available or for sale. Failed lookups are still shown, since those domains may be available.
 
+Press Ctrl-C to stop a search and print the results so far.
+
+### Proxies
+
 Use `--proxy` to send all lookups through a proxy. It takes `socks5://`, `http://` and `https://` URLs, with an optional `user:password@` before the host. If the proxy fails, so do the lookups; they never connect directly instead. WHOIS uses port 43, which many HTTP proxies refuse, so SOCKS is the safer choice.
 
 DNS queries can't go through the proxy, so none are made. The registry is asked about every domain, as with `--details`, the `for sale` column shows `unknown` for registered domains, and `--for-sale` can't be used.
 
-Press Ctrl-C to stop a search and print the results so far.
+To spread the lookups over several proxies, so that registries are less likely to throttle you, use one of these instead. Each lookup goes through a random proxy, and another one is tried if it fails. DNS isn't used, as with `--proxy`, and `--delay` still applies.
+
+- `--proxy-file` reads the proxies from a file, one per line. Each line is a URL, as for `--proxy`, or `host:port` for an HTTP proxy. Lines starting with `#` are ignored.
+- `--proxy-download` downloads the HTTP proxies from [iplocate/free-proxy-list](https://github.com/iplocate/free-proxy-list). Many of them don't work, so searches are slower and some lookups may fail.
+
+Anyone can run a public proxy, and some tamper with the traffic. With these two flags RDAP is therefore used when the registry has it, since it's encrypted and the certificate is checked. For other TLDs plain WHOIS is used, whose answers could be forged, and a notice is printed. The proxies can see which registries you contact, and with WHOIS also the domains.
 
 ### Examples
 ```sh
@@ -82,6 +93,10 @@ domainbadger --for-sale -a -t com,nl ex_mple
 
 # Send all lookups through a proxy
 domainbadger --proxy socks5://127.0.0.1:1080 -a -t com ex_mple
+
+# Send each lookup through a random proxy, from a file or a public list
+domainbadger --proxy-file proxies.txt -a -t com ex_mple
+domainbadger --proxy-download -a -t com ex_mple
 
 # Show version
 domainbadger -v

@@ -30,6 +30,8 @@ var (
 	details       bool
 	forSale       bool
 	proxyURL      string
+	proxyFile     string
+	proxyDownload bool
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -65,7 +67,11 @@ This will perform WHOIS or RDAP lookups on domain combinations using the charact
   domainbadger --for-sale -a -t com,nl ex_mple
 
   # Send all lookups through a proxy
-  domainbadger --proxy socks5://127.0.0.1:1080 -a -t com ex_mple`,
+  domainbadger --proxy socks5://127.0.0.1:1080 -a -t com ex_mple
+
+  # Send each lookup through a random proxy, from a file or a public list
+  domainbadger --proxy-file proxies.txt -a -t com ex_mple
+  domainbadger --proxy-download -a -t com ex_mple`,
 	Args: func(cmd *cobra.Command, args []string) error {
 		// Allow no args if only showing version
 		versionFlag, _ := cmd.Flags().GetBool("version")
@@ -107,6 +113,8 @@ func init() {
 	rootCmd.Flags().BoolVar(&forSale, "for-sale", false, "Only show domains that are available or for sale")
 
 	rootCmd.Flags().StringVar(&proxyURL, "proxy", "", "Send lookups through a proxy (ex. socks5://127.0.0.1:1080), slower since DNS is not used")
+	rootCmd.Flags().StringVar(&proxyFile, "proxy-file", "", "Send each lookup through a random proxy from a file, one per line")
+	rootCmd.Flags().BoolVar(&proxyDownload, "proxy-download", false, "Download a list of public proxies, and send each lookup through a random one (slower)")
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
@@ -132,6 +140,8 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		Details:        details,
 		ForSale:        forSale,
 		Proxy:          proxyURL,
+		ProxyFile:      proxyFile,
+		ProxyDownload:  proxyDownload,
 		TLD:            config.ParseTLDs(tlds),
 		SearchPatterns: args,
 	}

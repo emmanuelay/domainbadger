@@ -31,6 +31,9 @@ type client struct {
 	details  bool // always ask the registry, to get dates and registrant
 	noDNS    bool // never use DNS, which would bypass the proxy
 
+	pool     *proxy.Pool // random proxies to use for lookups, nil for none
+	queryVia func(ctx context.Context, p *proxy.Proxy, server, rdapURL, domain string) DomainLookupResult
+
 	queryWhois   func(ctx context.Context, address, domain string) ([]byte, error)
 	queryRDAP    func(ctx context.Context, baseURL, domain string) (*whois.WhoisInfo, error)
 	queryNS      func(ctx context.Context, name string) ([]*net.NS, error)
@@ -108,6 +111,9 @@ func (c *client) hasNameServers(ctx context.Context, domain string) bool {
 
 // lookupRegistration asks the registry, and tries again if it throttles us
 func (c *client) lookupRegistration(ctx context.Context, domain string) DomainLookupResult {
+	if c.pool != nil {
+		return c.askThroughPool(ctx, domain)
+	}
 	var result DomainLookupResult
 	for range maxAttempts {
 		result = c.askRegistry(ctx, domain)
@@ -176,15 +182,19 @@ func (c *client) askWhois(ctx context.Context, server, domain string) (DomainLoo
 	if err != nil {
 		return DomainLookupResult{Domain: domain, Error: err}, sent
 	}
-	query := domain
-	if server == "whois.jprs.jp" {
-		query += "/e" // in English, since replies in Japanese can't be parsed
-	}
-	response, err := c.queryWhois(ctx, net.JoinHostPort(server, "43"), query)
+	response, err := c.queryWhois(ctx, net.JoinHostPort(server, "43"), whoisQuery(server, domain))
 	if err != nil {
 		return DomainLookupResult{Domain: domain, Error: err}, sent
 	}
 	return parseWhois(domain, string(response)), sent
+}
+
+// whoisQuery returns what to send to a whois-server to look up a domain
+func whoisQuery(server, domain string) string {
+	if server == "whois.jprs.jp" {
+		return domain + "/e" // in English, since replies in Japanese can't be parsed
+	}
+	return domain
 }
 
 func (c *client) askRDAP(ctx context.Context, host, baseURL, domain string) (DomainLookupResult, time.Time) {
@@ -193,13 +203,17 @@ func (c *client) askRDAP(ctx context.Context, host, baseURL, domain string) (Dom
 		return DomainLookupResult{Domain: domain, Error: err}, sent
 	}
 	info, err := c.queryRDAP(ctx, baseURL, domain)
+	return rdapResult(domain, info, err), sent
+}
+
+func rdapResult(domain string, info *whois.WhoisInfo, err error) DomainLookupResult {
 	if errors.Is(err, whois.ErrNotFound) {
-		return DomainLookupResult{Domain: domain, Available: true}, sent
+		return DomainLookupResult{Domain: domain, Available: true}
 	}
 	if err != nil {
-		return DomainLookupResult{Domain: domain, Error: err}, sent
+		return DomainLookupResult{Domain: domain, Error: err}
 	}
-	return registeredResult(domain, info), sent
+	return registeredResult(domain, info)
 }
 
 func (c *client) mark(servers map[string]bool, server string) {
