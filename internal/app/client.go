@@ -158,7 +158,11 @@ func (c *client) askWhois(ctx context.Context, server, domain string) (DomainLoo
 	if err != nil {
 		return DomainLookupResult{Domain: domain, Error: err}, sent
 	}
-	response, err := c.queryWhois(ctx, net.JoinHostPort(server, "43"), domain)
+	query := domain
+	if server == "whois.jprs.jp" {
+		query += "/e" // in English, since replies in Japanese can't be parsed
+	}
+	response, err := c.queryWhois(ctx, net.JoinHostPort(server, "43"), query)
 	if err != nil {
 		return DomainLookupResult{Domain: domain, Error: err}, sent
 	}

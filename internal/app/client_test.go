@@ -126,6 +126,23 @@ func TestRegistryServices(t *testing.T) {
 	}
 }
 
+func TestWhoisQuery(t *testing.T) {
+	for domain, want := range map[string]string{
+		"example.co.jp": "example.co.jp/e",
+		"example.com":   "example.com",
+	} {
+		c, _ := fakeClient(true, false, nil, notFound)
+		var got string
+		c.queryWhois = func(_ context.Context, _, query string) ([]byte, error) {
+			got = query
+			return []byte(notFound), nil
+		}
+		if result := c.askRegistry(context.Background(), domain); got != want || result.Domain != domain {
+			t.Errorf("Expected query %q for %v, got %q and %+v", want, domain, got, result)
+		}
+	}
+}
+
 func TestServiceOverrides(t *testing.T) {
 	tests := []struct{ domain, server, rdapURL string }{
 		{"example.tv", "whois.nic.tv", "https://rdap.nic.tv/"},
