@@ -203,6 +203,8 @@ func (c *client) isRefused(server string) bool {
 // shown as available. An empty rdapURL keeps the one from zonedb. An entry also
 // applies to the zones below it.
 var serviceOverrides = map[string]struct{ server, rdapURL string }{
+	// The replies of zonedb's whois-server can't be parsed, and its RDAP server
+	// says "not found"
 	"ac.uk":   {"whois.nic.ac.uk", "https://rdap.centralnic.com/ac.uk/"},
 	"co.no":   {"whois.centralnic.com", ""},
 	"in.net":  {"whois.nic.in.net", "https://rdap.radix.host/rdap/"},
