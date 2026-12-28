@@ -145,3 +145,26 @@ func TestValidateConfigurationProxy(t *testing.T) {
 		t.Error("Expected an error for --for-sale with a proxy")
 	}
 }
+
+func TestValidateConfigurationProxyFlags(t *testing.T) {
+	const url, file = "socks5://127.0.0.1:1080", "proxies.txt"
+	tests := []struct {
+		config Configuration
+		valid  bool
+	}{
+		{Configuration{ProxyFile: file}, true},
+		{Configuration{ProxyDownload: true}, true},
+		{Configuration{Proxy: url, ProxyFile: file}, false},
+		{Configuration{Proxy: url, ProxyDownload: true}, false},
+		{Configuration{ProxyFile: file, ProxyDownload: true}, false},
+		{Configuration{ProxyFile: file, ForSale: true}, false},
+		{Configuration{ProxyDownload: true, ForSale: true}, false},
+	}
+	for _, tt := range tests {
+		tt.config.TLD = []string{"com"}
+		tt.config.SearchPatterns = []string{"h_llo"}
+		if err := ValidateConfiguration(tt.config); (err == nil) != tt.valid {
+			t.Errorf("%+v: unexpected result %v", tt.config, err)
+		}
+	}
+}

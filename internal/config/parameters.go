@@ -23,6 +23,8 @@ type Configuration struct {
 	ForSale        bool   // Only show domains that are available or for sale
 	MaxLookups     int    // Zero means no limit
 	Proxy          string // URL of a proxy for all lookups, empty for none
+	ProxyFile      string // File with proxies to pick from at random, empty for none
+	ProxyDownload  bool   // Download public proxies to pick from at random
 	TLD            []string
 	SearchPatterns []string
 }
@@ -68,9 +70,23 @@ func ValidateConfiguration(config Configuration) error {
 		if _, err := proxy.New(config.Proxy); err != nil {
 			return err
 		}
-		if config.ForSale {
-			return errors.New("--for-sale can't be used with --proxy, since the for-sale check uses DNS, which bypasses the proxy")
-		}
+	}
+
+	proxyFlags := []string{}
+	if config.Proxy != "" {
+		proxyFlags = append(proxyFlags, "--proxy")
+	}
+	if config.ProxyFile != "" {
+		proxyFlags = append(proxyFlags, "--proxy-file")
+	}
+	if config.ProxyDownload {
+		proxyFlags = append(proxyFlags, "--proxy-download")
+	}
+	if len(proxyFlags) > 1 {
+		return fmt.Errorf("%v can't be used together", strings.Join(proxyFlags, " and "))
+	}
+	if len(proxyFlags) > 0 && config.ForSale {
+		return fmt.Errorf("--for-sale can't be used with %v, since the for-sale check uses DNS, which bypasses the proxy", proxyFlags[0])
 	}
 
 	for _, tld := range config.TLD {

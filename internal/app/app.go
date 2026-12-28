@@ -10,6 +10,7 @@ import (
 
 	"github.com/emmanuelay/domainbadger/internal/config"
 	"github.com/emmanuelay/domainbadger/internal/proxy"
+	"github.com/emmanuelay/domainbadger/internal/registry"
 	"github.com/emmanuelay/domainbadger/pkg/combinations"
 	"github.com/olekukonko/tablewriter"
 	"github.com/schollz/progressbar/v3"
@@ -42,6 +43,18 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 			return err
 		}
 		client.useProxy(p)
+	}
+	pool, err := loadPool(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	if pool != nil {
+		for _, tld := range cfg.TLD {
+			if _, rdapURL := registry.Services(tld); !verifiable(rdapURL) {
+				fmt.Printf("Results for .%s can be forged by the proxies, since its registry has no known encrypted service\n", tld)
+			}
+		}
+		client.usePool(pool)
 	}
 
 	bar := progressbar.Default(int64(len(domains)), "Querying")
@@ -84,6 +97,30 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 		return fmt.Errorf("interrupted, completed %d of %d lookups", completed, len(domains))
 	}
 	return nil
+}
+
+// loadPool returns the proxies to pick from, or nil if a list isn't used
+func loadPool(ctx context.Context, cfg config.Configuration) (*proxy.Pool, error) {
+	switch {
+	case cfg.ProxyFile != "":
+		pool, skipped, err := proxy.ReadPool(cfg.ProxyFile)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("Using %d proxies from %s\n", pool.Len(), cfg.ProxyFile)
+		if skipped > 0 {
+			fmt.Printf("Skipped %d lines that are malformed or have an unsupported proxy type\n", skipped)
+		}
+		return pool, nil
+	case cfg.ProxyDownload:
+		pool, err := proxy.DownloadPool(ctx)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("Downloaded %d public proxies\n", pool.Len())
+		return pool, nil
+	}
+	return nil, nil
 }
 
 // process looks up domains concurrently. Each registry server has its own
