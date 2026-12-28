@@ -20,7 +20,13 @@ func Lookup(domain string) ([]byte, error) {
 		return nil, errors.New("could not identify TLDs corresponding whois-server")
 	}
 
-	whoisServer := fmt.Sprintf("%v:43", zone.WhoisServer())
+	// An empty host would make us connect to localhost
+	host := zone.WhoisServer()
+	if host == "" {
+		return nil, fmt.Errorf("no known whois-server for '%v'", zone.Domain)
+	}
+
+	whoisServer := fmt.Sprintf("%v:43", host)
 
 	tcpAddr, err := net.ResolveTCPAddr("tcp4", whoisServer)
 	if err != nil {

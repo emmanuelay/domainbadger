@@ -6,7 +6,7 @@ before:
 
 builds:
   - id: domainbadger
-    main: ./cmd/domainbadger
+    main: .
     binary: domainbadger
     env:
       - CGO_ENABLED=0
@@ -56,4 +56,4 @@ brews:
     download_strategy: CurlDownloadStrategy
     
     test: |
-      assert_match version.to_s, shell_outp
+      assert_match version.to_s, shell_output("#{bin}/domainbadger --version")

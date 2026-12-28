@@ -8,18 +8,22 @@ import (
 )
 
 func lookupDomain(domain string) DomainLookupResult {
+	response, err := whois.Lookup(domain)
+	return newLookupResult(domain, response, err)
+}
 
-	response, lookupErr := whois.Lookup(domain)
-
-	body := string(response)
-	result, whoisErr := whoisparser.Parse(body)
-
-	lookupResult := DomainLookupResult{
-		Domain:    domain,
-		Available: errors.Is(whoisErr, whoisparser.ErrNotFoundDomain),
-		Error:     lookupErr,
-		WhoIs:     result,
+// newLookupResult interprets a whois response. A response that can't be parsed
+// (ex. query limit exceeded) is reported as an error, since it says nothing
+// about whether the domain is registered.
+func newLookupResult(domain string, response []byte, lookupErr error) DomainLookupResult {
+	if lookupErr != nil {
+		return DomainLookupResult{Domain: domain, Error: lookupErr}
 	}
 
-	return lookupResult
+	info, err := whoisparser.Parse(string(response))
+	if errors.Is(err, whoisparser.ErrNotFoundDomain) {
+		return DomainLookupResult{Domain: domain, Available: true, WhoIs: info}
+	}
+
+	return DomainLookupResult{Domain: domain, Error: err, WhoIs: info}
 }
