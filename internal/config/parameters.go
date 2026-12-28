@@ -17,6 +17,7 @@ type Configuration struct {
 	Numeric        bool
 	CustomRange    string
 	Delay          int64 // Milliseconds between requests to the same server
+	Details        bool  // Get dates and registrant for all registered domains
 	MaxLookups     int   // Zero means no limit
 	TLD            []string
 	SearchPatterns []string

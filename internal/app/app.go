@@ -14,7 +14,9 @@ import (
 	"github.com/schollz/progressbar/v3"
 )
 
-const maxWorkers = 20
+// workersPerServer is the number of concurrent lookups for each registry server.
+// Requests are spaced out by the limiter, so most workers wait or query DNS.
+const workersPerServer = 20
 
 // Run looks up all combinations and prints the results. If the context is
 // cancelled, the results collected so far are printed.
@@ -32,14 +34,11 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 	}
 	fmt.Printf("Generated %d unique combinations\n", len(domains))
 
-	limit := newLimiter(time.Duration(cfg.Delay) * time.Millisecond)
-	lookup := func(ctx context.Context, domain string) DomainLookupResult {
-		return lookupDomain(ctx, limit, domain)
-	}
+	client := newClient(time.Duration(cfg.Delay)*time.Millisecond, cfg.Details)
 
 	bar := progressbar.Default(int64(len(domains)), "Querying")
 	rows := [][]string{}
-	process(ctx, domains, lookup, func(result DomainLookupResult) {
+	process(ctx, domains, client.lookup, func(result DomainLookupResult) {
 		_ = bar.Add(1)
 		rows = append(rows, tableRow(result))
 	})
@@ -62,37 +61,42 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 	return nil
 }
 
-// process looks up domains concurrently. onResult is called from the calling
-// goroutine, once for every completed lookup.
+// process looks up domains concurrently. Each registry server has its own
+// workers, so that a slow server doesn't hold up the others. onResult is called
+// from the calling goroutine, once for every completed lookup.
 func process(ctx context.Context, domains []string, lookup func(context.Context, string) DomainLookupResult, onResult func(DomainLookupResult)) {
-	jobs := make(chan string)
+	groups := map[string][]string{}
+	for _, domain := range domains {
+		host := registryHost(domain)
+		groups[host] = append(groups[host], domain)
+	}
+
 	results := make(chan DomainLookupResult)
-
-	go func() {
-		defer close(jobs)
-		for _, domain := range domains {
-			select {
-			case jobs <- domain:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-
 	var wg sync.WaitGroup
-	for range min(maxWorkers, len(domains)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for domain := range jobs {
-				result := lookup(ctx, domain)
-				if result.Error != nil && ctx.Err() != nil {
-					// Aborted, so the error says nothing about the domain
-					return
+	for _, group := range groups {
+		jobs := make(chan string, len(group))
+		for _, domain := range group {
+			jobs <- domain
+		}
+		close(jobs)
+
+		for range min(workersPerServer, len(group)) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for domain := range jobs {
+					if ctx.Err() != nil {
+						return
+					}
+					result := lookup(ctx, domain)
+					if result.Error != nil && ctx.Err() != nil {
+						// Aborted, so the error says nothing about the domain
+						return
+					}
+					results <- result
 				}
-				results <- result
-			}
-		}()
+			}()
+		}
 	}
 
 	go func() {

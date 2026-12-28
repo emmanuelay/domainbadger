@@ -41,6 +41,7 @@ func TestDescribeForSale(t *testing.T) {
 		records []string
 		want    string
 	}{
+		{"no marker", []string{"v=spf1 -all"}, ""},
 		{"marker only", []string{"v=FORSALE1;"}, "yes"},
 		{"code only", []string{"v=FORSALE1;fcod=ABC"}, "yes"},
 		{"text", []string{"v=FORSALE1;ftxt=Call me"}, "Call me"},

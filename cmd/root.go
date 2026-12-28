@@ -27,6 +27,7 @@ var (
 	delay         int64
 	tlds          string
 	maxLookups    int
+	details       bool
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -93,6 +94,8 @@ func init() {
 	rootCmd.Flags().StringVarP(&tlds, "tld", "t", "com", "TLDs to search. Use comma to add multiple (ex. com,org,net)")
 	rootCmd.Flags().IntVarP(&maxLookups, "max", "m", 100000, "Maximum number of combinations allowed in a search, 0 for no limit")
 
+	rootCmd.Flags().BoolVar(&details, "details", false, "Get expiry date and registrant for all registered domains (slower)")
+
 	// Version flag
 	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
 }
@@ -114,6 +117,7 @@ func runDomainCheck(cmd *cobra.Command, args []string) error {
 		CustomRange:    customRange,
 		Delay:          delay,
 		MaxLookups:     maxLookups,
+		Details:        details,
 		TLD:            config.ParseTLDs(tlds),
 		SearchPatterns: args,
 	}
