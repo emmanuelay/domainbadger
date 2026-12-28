@@ -14,6 +14,8 @@ func parseWhois(domain, response string) DomainLookupResult {
 	switch info.Status {
 	case whois.StatusNotFound, whois.StatusAvailable:
 		return DomainLookupResult{Domain: domain, Available: true}
+	case whois.StatusReserved:
+		return DomainLookupResult{Domain: domain, Reserved: true}
 	case whois.StatusThrottled:
 		return DomainLookupResult{Domain: domain, Error: whois.ErrThrottled}
 	}
