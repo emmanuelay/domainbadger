@@ -61,6 +61,8 @@ Use `--for-sale` to only show domains that are available or for sale. Failed loo
 
 Press Ctrl-C to stop a search and print the results so far.
 
+Names that the registry says are reserved or blocked are shown as `reserved, can't be registered`. Many registries don't say so, which makes such names look available.
+
 ### Proxies
 
 Use `--proxy` to send all lookups through a proxy. It takes `socks5://`, `http://` and `https://` URLs, with an optional `user:password@` before the host. If the proxy fails, so do the lookups; they never connect directly instead. WHOIS uses port 43, which many HTTP proxies refuse, so SOCKS is the safer choice.

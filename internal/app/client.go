@@ -78,7 +78,7 @@ func (c *client) lookup(ctx context.Context, domain string) DomainLookupResult {
 	if c.details || c.noDNS || !c.hasNameServers(ctx, domain) {
 		result = c.lookupRegistration(ctx, domain)
 	}
-	if result.Available || result.Error != nil {
+	if result.Available || result.Reserved || result.Error != nil {
 		return result
 	}
 
@@ -209,6 +209,9 @@ func (c *client) askRDAP(ctx context.Context, host, baseURL, domain string) (Dom
 func rdapResult(domain string, info *whois.WhoisInfo, err error) DomainLookupResult {
 	if errors.Is(err, whois.ErrNotFound) {
 		return DomainLookupResult{Domain: domain, Available: true}
+	}
+	if errors.Is(err, whois.ErrReserved) {
+		return DomainLookupResult{Domain: domain, Reserved: true}
 	}
 	if err != nil {
 		return DomainLookupResult{Domain: domain, Error: err}

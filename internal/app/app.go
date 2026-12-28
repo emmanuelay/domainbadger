@@ -86,7 +86,7 @@ func Run(ctx context.Context, cfg config.Configuration) error {
 	}
 
 	if hidden > 0 {
-		fmt.Printf("Registered domains not shown: %d", hidden)
+		fmt.Printf("Registered or reserved domains not shown: %d", hidden)
 		if unchecked > 0 {
 			fmt.Printf(" (for-sale check failed for %d)", unchecked)
 		}
@@ -182,6 +182,8 @@ func tableRow(result DomainLookupResult) []string {
 	switch {
 	case result.Available:
 		return []string{result.Domain, "✅", "", "-", "-", "-", "-"}
+	case result.Reserved:
+		return []string{result.Domain, "🛑", "", "-", "-", "reserved, can't be registered", "-"}
 	case result.Error != nil:
 		return []string{result.Domain, "❌", result.Error.Error(), "", "", "", ""}
 	default:
