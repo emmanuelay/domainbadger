@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/emmanuelay/domainbadger/internal/registry"
 	"github.com/emmanuelay/domainbadger/pkg/rdap"
 	port43 "github.com/emmanuelay/domainbadger/pkg/whois"
 	"github.com/emmanuelay/whois"
-	"github.com/zonedb/zonedb"
 )
 
 const (
@@ -202,45 +202,13 @@ func (c *client) isRefused(server string) bool {
 	return c.refused[server]
 }
 
-// serviceOverrides replaces services that are wrong in zonedb v1.0.5802. The
-// ones listed there say "not found" for registered names, so those would be
-// shown as available. An empty rdapURL keeps the one from zonedb. An entry also
-// applies to the zones below it.
-var serviceOverrides = map[string]struct{ server, rdapURL string }{
-	// The replies of zonedb's whois-server can't be parsed, and its RDAP server
-	// says "not found"
-	"ac.uk":   {"whois.nic.ac.uk", "https://rdap.centralnic.com/ac.uk/"},
-	"co.no":   {"whois.centralnic.com", ""},
-	"in.net":  {"whois.nic.in.net", "https://rdap.radix.host/rdap/"},
-	"mex.com": {"whois.centralnic.com", ""},
-	"tv":      {"whois.nic.tv", ""},
-	"tw":      {"whois.twnic.net.tw", ""}, // zonedb's belongs to APNIC
-}
-
 // registryServices returns the whois-server and RDAP base URL for a domain.
 // Either is empty if unknown.
 func registryServices(domain string) (server, rdapURL string) {
 	// Leave out the name itself, since it can be a zone of its own (ex. za.com),
 	// whose registry only knows about the names below it
 	_, tld, _ := strings.Cut(domain, ".")
-	zone := zonedb.PublicZone(tld)
-	if zone == nil {
-		return "", ""
-	}
-	if urls := zone.RDAPURLs(); len(urls) > 0 {
-		rdapURL = urls[0]
-	}
-	server = zone.WhoisServer()
-	for suffix := zone.Domain; suffix != ""; _, suffix, _ = strings.Cut(suffix, ".") {
-		if override, ok := serviceOverrides[suffix]; ok {
-			server = override.server
-			if override.rdapURL != "" {
-				rdapURL = override.rdapURL
-			}
-			break
-		}
-	}
-	return server, rdapURL
+	return registry.Services(tld)
 }
 
 // registryHost identifies the server that is asked first about a domain
