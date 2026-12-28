@@ -124,3 +124,17 @@ func TestIsValidDomain(t *testing.T) {
 		t.Error("Minimal domain name with invalid char should not be accepted")
 	}
 }
+
+func TestValidateConfigurationTLD(t *testing.T) {
+	validate := func(tld string) error {
+		return ValidateConfiguration(Configuration{TLD: []string{tld}, SearchPatterns: []string{"h_llo"}})
+	}
+
+	if err := validate("com"); err != nil {
+		t.Error("TLD with whois-server should be accepted, got", err)
+	}
+
+	if err := validate("dev"); err == nil {
+		t.Error("TLD without whois-server should not be accepted")
+	}
+}

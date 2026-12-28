@@ -15,10 +15,15 @@ func worker(ctx context.Context, id int, jobs <-chan DomainLookupJob, results ch
 
 			result := lookupDomain(job.Domain)
 			results <- result
-			time.Sleep(time.Duration(job.Delay))
+			time.Sleep(delayDuration(job.Delay))
 
 		case <-ctx.Done():
 			return
 		}
 	}
+}
+
+// delayDuration converts the configured delay (in milliseconds) to a time.Duration
+func delayDuration(ms int64) time.Duration {
+	return time.Duration(ms) * time.Millisecond
 }

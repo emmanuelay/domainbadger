@@ -37,20 +37,20 @@ Underscore (_) is treated as the wildcard character and is replaced with
 different combinations of the selected character set.
 
 Example:
-  domainbadger -custom aoe -tld se,io,nu h_ll_ w_rld d_min_ti_n
+  domainbadger -custom aoe -tld se,net,nu h_ll_ w_rld d_min_ti_n
 
 This will perform WHOIS lookups on domain combinations using the characters
 'aoe' in the search terms 'h_ll_', 'w_rld', and 'd_min_ti_n' with the TLDs
-'se', 'io', and 'nu'.`,
+'se', 'net', and 'nu'.`,
 	Example: `  # Search with custom characters
-  domainbadger -c aoe -t se,io h_ll_ w_rld
-  domainbadger --custom aoe --tld se,io h_ll_ w_rld
+  domainbadger -c aoe -t se,net h_ll_ w_rld
+  domainbadger --custom aoe --tld se,net h_ll_ w_rld
 
   # Search with alphabetic characters
   domainbadger -a -t com,net c_t d_g
 
   # Search with alphanumeric characters
-  domainbadger -n -t io t_st
+  domainbadger -n -t net t_st
 
   # Search with numeric characters
   domainbadger -N -t com ap_ _pp`,

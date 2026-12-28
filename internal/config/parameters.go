@@ -64,15 +64,20 @@ func ValidateConfiguration(config Configuration) error {
 	// Priority order: custom > numeric > alphanum > alpha > all
 	// If user explicitly sets a specific flag, they don't want "all"
 
-	// Make sure TLDs have a corresponding nameserver
+	// Make sure TLDs have a corresponding whois-server
 	for _, tld := range config.TLD {
 
 		if !isValidTLD(tld) {
 			return fmt.Errorf("invalid format TLD: '%v'", tld)
 		}
 
-		if zone := zonedb.PublicZone(tld); zone == nil {
+		zone := zonedb.PublicZone(tld)
+		if zone == nil {
 			return fmt.Errorf("invalid TLD specified: '%v'", tld)
+		}
+
+		if zone.WhoisServer() == "" {
+			return fmt.Errorf("unsupported TLD, no known whois-server: '%v'", tld)
 		}
 	}
 
